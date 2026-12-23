@@ -1,0 +1,36 @@
+# Architecture
+
+```text
+Claude / Cursor / MCP Inspector ──┐
+                                  ├──> MCP (/mcp) ───────┐
+Genie Web App (/api/chat/stream) ─┘                      ├──> src/tools.js ──> src/core.js (guardrails & state)
+REST API (/api/*) ───────────────────────────────────────┘
+```
+
+## Core principle
+The AI model is never trusted. It can suggest anything; server code in `src/core.js` decides what is allowed.
+
+## Guardrails
+- **Diet & allergen enforcement**: Checked in `search`, `menu`, `add_to_cart`, `preview_order`, and `place_order`.
+- **Canonical allergens & aliases**: Maps terms like `nuts` (`peanut`, `tree_nut`), `prawns` (`shellfish`), `milk` (`dairy`), and `wheat` (`gluten`). Unknown values fail with `BAD_ALLERGEN` rather than being ignored.
+- **Monotonic tightening**: Chat can only make diet, allergen, or `max_total` budget limits stricter than the saved profile, never weaker.
+- **No silent filter relaxation**: When `search` finds nothing, it returns `empty_reason` naming the filter that removed the remaining dishes.
+- **One restaurant per cart**: Switching restaurants requires clearing existing items with `qty: 0` first.
+- **User isolation**: `user_id` is always resolved from the hashed bearer token or `httpOnly` session cookie, never from tool arguments.
+
+## Prompt injection defense
+- Restaurant `description` fields are **never** exposed to any tool, REST response used by the agent, or model prompt.
+- Only structured fields (`id`, `name`, `cuisine`, `rating`, `price`, `spice`, `veg_type`, `allergens`, `eta_min`) reach the model.
+- No tool can modify the delivery address.
+- Web UI renders all dynamic strings via `textContent` (never `innerHTML`).
+
+## Confirmation flow
+- `preview_order` returns a random single-use `confirmation_id` whose SHA-256 hash is stored with the user ID, a hash of the sorted cart + address + total, and a 5-minute expiry.
+- Totals strictly above `₹2,000` return `needs_high_value_ack: true` (and no `confirmation_id`) on the first call. Only a second call with `acknowledge_high_value: true` for the same cart issues an ID.
+- `place_order` validates the ID in constant time (`crypto.timingSafeEqual`), checks expiry, ownership, unused status, and cart hash, re-runs all diet/allergen/open/`max_total` checks, consumes the ID synchronously, creates the order, clears the cart, and resets session limits.
+- In Genie (`src/genie.js`), the model does **not** have the `place_order` tool. Server code calls `place_order` only when the user explicitly confirms (`yes` or the preview card button).
+- **Multi-provider failover**: Genie supports an optional `FALLBACK_LLM_*` provider (e.g. Groq primary + Gemini fallback). On `429` or `5xx`, the failing provider enters cooldown (short cooldown for TPM/transient errors, 1 hour for daily quota exhaustion) and requests automatically switch to the other provider.
+
+## Known limits
+- **External MCP clients**: A `confirmation_id` proves `preview_order` was called, not that a human approved it. An outside MCP client could call `preview_order` and `place_order` back-to-back, so external clients rely on their own tool permission prompt.
+- **Persistence**: Uses **Postgres (Neon) + Drizzle ORM** (`src/db/schema.js`, `src/db/seed.js`, `src/db/repo.js`) whenever `DATABASE_URL` is configured, including row-level locking (`SELECT ... FOR UPDATE`) on `confirmations` during `place_order`. When `DATABASE_URL` is unset, it gracefully falls back to in-memory `Map` stores for zero-setup local testing.

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Twiggy Genie — Order Food with AI</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <!-- Auth screen -->
+  <div id="authView" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand-mark" style="margin-bottom:6px">
+        <div class="brand-logo">T</div>
+        <div>Twiggy <span class="brand-accent">Genie</span></div>
+      </div>
+      <p class="muted" style="margin:0 0 18px">Browse like Swiggy &amp; Zomato, or order in chat with Genie. Your diet, allergen &amp; budget rules are enforced server-side across Web and <code>/mcp</code>.</p>
+
+      <div class="stack">
+        <div class="grid2">
+          <label class="field">Email <input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="field">Password (8+) <input id="password" type="password" autocomplete="current-password" placeholder="••••••••"></label>
+        </div>
+        <div class="grid2">
+          <label class="field">Diet
+            <select id="diet">
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-veg</option>
+            </select>
+          </label>
+          <label class="field">City
+            <select id="city">
+              <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+              <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid2">
+          <label class="field">Allergens (comma-separated) <input id="allergens" placeholder="peanut, dairy"></label>
+          <label class="field">Default budget (₹) <input id="budget" type="number" min="1" value="500"></label>
+        </div>
+        <div id="authErr" class="muted" style="color:var(--bad);min-height:16px"></div>
+        <div class="row">
+          <button id="signupBtn" class="btn" type="button" style="flex:1">Create account</button>
+          <button id="loginBtn" class="btn secondary" type="button" style="flex:1">Log in</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-mark" style="cursor:pointer" id="brandHome">
+          <div class="brand-logo" style="width:30px;height:30px;font-size:16px">T</div>
+          <div style="font-size:17px">Twiggy <span class="brand-accent">Genie</span></div>
+        </div>
+        <span id="cityPill" class="city-pill">📍 Bengaluru</span>
+        <div class="search-box">
+          <span>🔍</span>
+          <input id="searchInput" placeholder="Search dishes, restaurants or cuisines...">
+        </div>
+        <span id="shieldBadge" class="shield-badge">🛡 veg</span>
+        <span id="dbBadge" class="db-badge hidden"></span>
+        <nav class="nav-links">
+          <button id="navBrowse" class="nav-btn active" type="button">Browse</button>
+          <button id="navOrders" class="nav-btn" type="button">Orders</button>
+          <button id="navSettings" class="nav-btn" type="button">Settings</button>
+          <button id="logoutBtn" class="btn ghost sm" type="button">Log out</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="shell">
+      <!-- Left: Swiggy/Zomato browse feed / Menu / Orders / Settings -->
+      <main id="mainPane">
+        <!-- Live tracking banner (G3) -->
+        <div id="liveBanner" class="live-banner hidden"></div>
+
+        <!-- Browse View -->
+        <section id="viewBrowse">
+          <div id="usualWrap" class="hidden">
+            <h2 class="section-title" style="font-size:15px">Order again (Your usual)</h2>
+            <div id="usualStrip" class="usual-strip"></div>
+          </div>
+
+          <div class="row-between" style="margin-bottom:8px">
+            <h2 id="browseHeading" class="section-title" style="margin:0">Top restaurants near you</h2>
+            <span id="restCount" class="muted"></span>
+          </div>
+
+          <div id="filterChips" class="chip-row">
+            <button class="chip" data-filter="veg_only" type="button">🟢 Pure Veg</button>
+            <button class="chip" data-filter="jain_only" type="button">🌿 Jain</button>
+            <button class="chip" data-filter="spicy" type="button">🌶 Spicy</button>
+            <button class="chip" data-filter="under300" type="button">₹ Under 300</button>
+            <button class="chip" data-filter="fast" type="button">⚡ Under 30 min</button>
+            <button class="chip" data-filter="open_only" type="button">Open now</button>
+          </div>
+          <div id="cuisineChips" class="chip-row"></div>
+          <div id="restGrid" class="rest-grid"></div>
+        </section>
+
+        <!-- Restaurant Menu View -->
+        <section id="viewMenu" class="hidden">
+          <button id="backBrowseBtn" class="btn secondary sm" type="button" style="margin-bottom:10px">← Back to restaurants</button>
+          <div id="menuHeader" class="menu-header"></div>
+          <div id="dishList" class="dish-list"></div>
+        </section>
+
+        <!-- Orders View -->
+        <section id="viewOrders" class="hidden">
+          <div class="row-between" style="margin-bottom:10px">
+            <h2 class="section-title" style="margin:0">Your Orders</h2>
+            <button id="refreshOrdersBtn" class="btn secondary sm" type="button">Refresh</button>
+          </div>
+          <div id="ordersList"></div>
+        </section>
+
+        <!-- Settings View -->
+        <section id="viewSettings" class="hidden">
+          <div class="panel-card">
+            <h2 class="section-title">Profile &amp; Safety Guardrails</h2>
+            <p class="muted" style="margin-top:-4px">Changes apply immediately across browsing, Genie AI, and your MCP server. Saved allergens are never relaxed by chat.</p>
+            <form id="profileForm" class="stack" style="max-width:560px">
+              <div class="grid2">
+                <label class="field">Diet
+                  <select id="pDiet">
+                    <option value="veg">Veg</option>
+                    <option value="jain">Jain</option>
+                    <option value="eggetarian">Eggetarian</option>
+                    <option value="nonveg">Non-veg</option>
+                  </select>
+                </label>
+                <label class="field">City
+                  <select id="pCity">
+                    <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+                    <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">Allergens (comma-separated) <input id="pAllergens" placeholder="dairy, peanut"></label>
+              <div class="grid2">
+                <label class="field">Default budget (₹) <input id="pBudget" type="number" min="1"></label>
+                <label class="field">Delivery address <input id="pAddress"></label>
+              </div>
+              <div class="row">
+                <button class="btn" type="submit">Save profile</button>
+                <span id="profileMsg" class="muted"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="section-title">MCP Server Token</h2>
+            <p class="muted" style="margin-top:-4px">Connect Claude Desktop, Cursor, or MCP Inspector directly to <code>/mcp</code> with your personal bearer token.</p>
+            <button id="genTokenBtn" class="btn secondary" type="button">Generate MCP token</button>
+            <pre id="tokenOut" class="code hidden"></pre>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right: Sticky Genie AI Sidebar + Shared Cart -->
+      <aside class="ai-sidebar">
+        <div class="sidebar-head">
+          <div class="row-between">
+            <div>
+              <div style="font-weight:800;font-size:15px">✨ Genie AI</div>
+              <div id="aiSub" class="muted" style="font-size:11px">Ask to search, compare &amp; order safely</div>
+            </div>
+            <button id="resetChatBtn" class="btn ghost sm" type="button">New chat</button>
+          </div>
+          <div class="sidebar-tabs">
+            <button id="sideChatTab" class="sidebar-tab active" type="button">Chat</button>
+            <button id="sideCartTab" class="sidebar-tab" type="button">Cart (0)</button>
+          </div>
+        </div>
+
+        <!-- Chat Panel -->
+        <div id="sideChatPane" style="display:flex;flex-direction:column;flex:1;min-height:0">
+          <div id="chatLog" class="chat-log"></div>
+
+          <div id="previewCard" class="preview-card hidden">
+            <h4>Confirm your order?</h4>
+            <div id="previewBody"></div>
+            <div class="row" style="margin-top:8px">
+              <button id="confirmYesBtn" class="btn ok sm" type="button" style="flex:1">Yes, place order</button>
+              <button id="confirmNoBtn" class="btn secondary sm" type="button">Cancel</button>
+            </div>
+          </div>
+
+          <div id="miniCartBar" class="mini-cart-bar hidden">
+            <span id="miniCartText">0 items · ₹0</span>
+            <span>View Cart →</span>
+          </div>
+
+          <div class="quick-chips">
+            <button class="quick-chip" data-prompt="order something spicy under 300 in 30 minutes" type="button">🌶 Spicy &lt;₹300</button>
+            <button class="quick-chip" data-prompt="get me a light jain lunch" type="button">🌿 Light Jain</button>
+            <button class="quick-chip" data-prompt="kuch veg dikhao under 300 bina peanuts ke" type="button">Hinglish</button>
+            <button class="quick-chip" data-prompt="something nice" type="button">Surprise me</button>
+          </div>
+
+          <form id="chatForm" class="chat-form">
+            <input id="msgInput" placeholder="Tell Genie what you want to eat..." autocomplete="off">
+            <button id="sendBtn" class="btn sm" type="submit">Send</button>
+          </form>
+        </div>
+
+        <!-- Cart Panel -->
+        <div id="sideCartPane" class="cart-pane hidden"></div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
