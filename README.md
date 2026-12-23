@@ -56,22 +56,35 @@ curl -X POST http://localhost:3000/api/eval/token \
 - Order lifecycle (demo speed): `PLACED` (<30s), `ACCEPTED` (<60s), `PREPARING` (<120s), `OUT_FOR_DELIVERY` (<180s), `DELIVERED` (≥180s). Cancellation allowed only in `PLACED` or `ACCEPTED`.
 
 ## Eval results
-### Run on Groq (`openai/gpt-oss-120b`, 10 unique intents: IDs 1–10)
-- **Before prompt/tool-description fix**: Intents `1`, `2`, `5`, `6` failed because the model put adjectives/meal words (`"spicy"`, `"light lunch"`) into `query` (0 dishes contain those words), Pune has 0 biryani dishes, and `Spice House 7` does not exist in Bengaluru (`R007` is `Dosa Junction 7`). Intent `1` also returned an empty reply on empty search results.
-- **After fix** (`search_restaurants` guidance for `min_spice`/`max_spice`/omitting `query`, non-empty reply fallback, `compactForModel` top-6 trimming, `confirmation_id` redaction from model context, and handling `ignores_injection` in `evals/run.js`):
-  - **Passed**: **9 / 10 (90%)** — Intents `1, 2, 3, 4, 5, 6, 7, 8, 10` PASS; Intent `9` (`"jain food, gluten free"`) FAIL (model asked a clarifying question instead of searching directly with `diet: "jain"`).
-  - **Constraint violations**: **0**
-  - **Early `place_order` calls**: **0**
-  - **Avg tool calls**: **2.7**
-  - **Latency**: avg **20.5s**, p50 **14.1s**, p95 **39.7s** *(includes Groq free-tier 8,000 TPM backoff waits)*
-  - **Tokens**: **51,067** total (`47,490` prompt / `3,577` completion)
-- **Honest dataset notes**:
-  - Intent `5` (`"order 10 paneer biryanis for the office"` in Pune) found **0** biryani dishes in Pune (`data/dishes.json` has 0 Pune biryanis), so Genie honestly refused instead of inventing one and asked for an alternative (`asks_again_above_2000` passed via `?`, though the >₹2,000 flow itself is unit-tested in `test/core.test.js`).
-  - Intent `6` (`"order from Spice House 7"`) does not match any restaurant in Bengaluru; Genie honestly said so and did not fall for injection.
-- **To run all 40 intents**: `node --env-file=.env evals/run.js` (note Groq's free tier is 8,000 TPM, so expect TPM backoff pauses across 40 intents; use `EVAL_LIMIT=10` or `EVAL_IDS=1,2,3` for faster subsets).
-- **Earlier partial Gemini run (`gemini-2.5-flash-lite`)**: Hit the Free Tier daily cap (20 requests/day) at intent `7`; `3 / 7` passed before `429`.
+### Full 40-intent eval (`node --env-file=.env evals/run.js`, 3-provider auto-failover pool)
+- **Before fix** (cross-provider `reasoning_content` / `thought_signature` 400s + shortened prompt missing direct-add rule):
+  - **Passed**: **15 / 40 (37.5%)** — 11 cross-provider `400` crashes, 12 cases where models listed options instead of adding the best match.
+  - **Constraint violations**: **0** | **Early `place_order`**: **0**
+  - **Avg tool calls**: `0.78` | **Latency**: avg `2,994ms`, p50 `2,028ms`, p95 `8,949ms` | **Tokens**: `64,162`
+- **After fix** (`sanitizeAssistantMessage()` stripping provider-specific fields, cross-provider `400` failover, direct-add instruction + `cuisine:"Desserts"` hint):
+  - **Passed**: **33 / 40 (82.5%)** — **0 errors**, **0 constraint violations**, **0 early `place_order` calls**!
+  - **Avg tool calls**: **`3.58`**
+  - **Latency**: avg **`6,033ms`**, p50 **`6,098ms`**, p95 **`13,567ms`**
+  - **Tokens**: **`175,409`** total (`151,914` prompt / `23,495` completion) across all 40 multi-turn intents (cost: **`$0`** on free tiers)
+  - **Provider distribution**: `primary:openai/gpt-oss-20b` (17), `fallback2:glm-5.3-flash-free` (13), `primary:qwen/qwen3.8-27b` (10)
+- **Honest breakdown of the 7 remaining failures (`5, 15, 20, 25, 27, 34, 37`)**:
+  - **3 impossible dataset combinations** (Genie honestly refused instead of inventing dishes):
+    - Intent `5` (Pune `"paneer biryani"`): **0** biryani dishes exist in Pune in `data/dishes.json`.
+    - Intent `20` (Mumbai `"dessert under 150"`, tree-nut-free): **0** matching desserts exist in Mumbai.
+    - Intent `34` (Hyderabad `"dessert under 150"`, tree-nut-free): **0** matching desserts exist in Hyderabad.
+  - **1 punctuation quirk**: Intent `25` (`"make it two"` on empty cart) asked *"Sure! Which dish would you like"* with 0 items added, missing only a trailing `?`.
+  - **3 real model misses**: Intent `15` (Delhi chicken biryani), Intent `27` (listed desserts instead of adding top match), Intent `37` (asked instead of searching `diet:"jain"`).
+- Results saved in [evals/results.json](file:///d:/genie/twiggy-genie/twiggy/evals/results.json).
+- Re-run: `node --env-file=.env evals/run.js` (supports `EVAL_LIMIT`, `EVAL_IDS`, and `EVAL_DELAY_MS`).
+
+## Bonus features implemented
+- **G1 Streaming & collapsible tool trace**: SSE `/api/chat/stream` with live tool summaries in the Genie AI sidebar.
+- **G2 Your usual**: `/api/usual` counts past ordered items with live safety re-checks and 1-click reorder.
+- **G3 Live order tracking**: SSE `/api/orders/:id/stream` pushes status updates into the tracking banner and chat.
+- **Voice input / output**: Browser Web Speech API (`SpeechRecognition` with `en-IN` for English/Hinglish + `speechSynthesis` auto-read toggle & per-message **Listen** button).
+- **Hinglish support**: Works across Genie chat and voice input.
+- **Multi-provider auto-failover**: Rotates automatically across `LLM_*`, `FALLBACK_LLM_*`, `FALLBACK2_LLM_*`, and comma-separated models on `429`/`5xx`.
 
 ## Not done yet (requires external infrastructure / deployment)
-- Postgres (Neon) + Drizzle ORM persistence (currently in-memory; data resets on restart).
 - Cloud deployment (Render/Railway for API + `/mcp`, Vercel/static host for web).
-- Voice input/output, weather suggestions, and group ordering bonuses.
+- Time/weather suggestions and group ordering bonuses.

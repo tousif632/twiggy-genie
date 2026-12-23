@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/core.js';
-import { chat, modelTools, resetProviderCooldowns } from '../src/genie.js';
+import { chat, getProviders, modelTools, resetProviderCooldowns } from '../src/genie.js';
 
 const mk = (o = {}) => c.createUser({ diet: 'veg', city: 'Bengaluru', ...o });
 
@@ -500,6 +500,77 @@ test('auto-preview runs in code after add_to_cart and preserves high-value gate'
     assert.equal(high.calls, 2);
     assert.equal(high.res.pending_confirmation, false);
     assert.ok(high.lastReqBody.messages.at(-1).content.includes('needs_high_value_ack'));
+  } finally {
+    globalThis.fetch = savedFetch;
+    resetProviderCooldowns();
+    for (const k of keys) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+  }
+});
+
+test('getProviders expands comma-separated models across primary, fallback, and fallback2', () => {
+  const list = getProviders({
+    LLM_BASE_URL: 'https://p1.test/v1',
+    LLM_API_KEY: 'k1',
+    LLM_MODEL: 'm1, m2',
+    FALLBACK_LLM_BASE_URL: 'https://p2.test/v1',
+    FALLBACK_LLM_API_KEY: 'k2',
+    FALLBACK_LLM_MODEL: 'm3',
+    FALLBACK2_LLM_BASE_URL: 'https://p3.test/v1',
+    FALLBACK2_LLM_API_KEY: 'k3',
+    FALLBACK2_LLM_MODEL: 'm4, m5',
+  });
+  assert.deepEqual(
+    list.map(p => `${p.name}:${p.model}`),
+    ['primary:m1', 'primary:m2', 'fallback:m3', 'fallback2:m4', 'fallback2:m5']
+  );
+});
+
+test('genie strips provider-specific reasoning_content before re-sending history', async () => {
+  const keys = ['LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL'];
+  const savedEnv = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  const savedFetch = globalThis.fetch;
+  let step = 0;
+  let seenBodies = [];
+
+  try {
+    resetProviderCooldowns();
+    process.env.LLM_BASE_URL = 'https://mock.test/v1';
+    process.env.LLM_API_KEY = 'k';
+    process.env.LLM_MODEL = 'm';
+
+    globalThis.fetch = async (url, init) => {
+      step++;
+      seenBodies.push(JSON.parse(init.body));
+      if (step === 1) {
+        return new Response(
+          JSON.stringify({
+            choices: [{
+              message: {
+                role: 'assistant',
+                content: null,
+                reasoning_content: 'internal provider thought',
+                extra_content: { thought_signature: 'abc' },
+                tool_calls: [{ id: 't1', type: 'function', function: { name: 'view_cart', arguments: '{}' } }],
+              },
+            }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Cart is empty.' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    };
+
+    const u = mk();
+    await chat(u, 'show cart');
+    const serialized = JSON.stringify(seenBodies[1].messages);
+    assert.equal(serialized.includes('reasoning_content'), false);
+    assert.equal(serialized.includes('extra_content'), false);
   } finally {
     globalThis.fetch = savedFetch;
     resetProviderCooldowns();

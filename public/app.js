@@ -22,6 +22,9 @@ const state = {
   activeStream: null,
   streamOrderId: null,
   toastTimer: null,
+  ttsEnabled: localStorage.getItem('twiggy_tts') === '1',
+  recognition: null,
+  listening: false,
 };
 
 const CUISINE_STYLE = {
@@ -529,7 +532,7 @@ function startOrderStream(orderId) {
     const o = JSON.parse(e.data);
     renderLiveBanner(o);
     if (lastSeen && lastSeen !== o.status) {
-      addChatMsg(`Order ${o.order_id} update: ${o.status.replace(/_/g, ' ')}.`, 'bot');
+      addChatMsg(`Order ${o.order_id} update: ${o.status.replace(/_/g, ' ')}.`, 'bot', { speak: true });
       refreshOrders();
     }
     lastSeen = o.status;
@@ -643,9 +646,130 @@ async function refreshOrders() {
   } catch {}
 }
 
-function addChatMsg(text, cls = 'bot') {
+function cleanForSpeech(text) {
+  return String(text || '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/₹/g, 'rupees ')
+    .replace(/[#|*_~]+/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+}
+
+function speakText(text) {
+  if (!('speechSynthesis' in window)) {
+    showToast('Voice output not supported in this browser');
+    return;
+  }
+  const clean = cleanForSpeech(text);
+  if (!clean) return;
+  stopSpeaking();
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'en-IN';
+  utter.rate = 1.03;
+  const voices = window.speechSynthesis.getVoices();
+  const indian = voices.find(v => /en[-_]IN/i.test(v.lang)) || voices.find(v => /hi[-_]IN/i.test(v.lang));
+  if (indian) utter.voice = indian;
+  window.speechSynthesis.speak(utter);
+}
+
+function renderTtsButton() {
+  const btn = $('ttsToggleBtn');
+  if (!btn) return;
+  btn.textContent = state.ttsEnabled ? '🔊' : '🔇';
+  btn.classList.toggle('active', state.ttsEnabled);
+  btn.title = state.ttsEnabled ? 'Auto-read ON (click to mute)' : 'Auto-read OFF (click to enable)';
+}
+
+function initVoiceInput() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const micBtn = $('micBtn');
+  if (!micBtn) return;
+  if (!SR) {
+    micBtn.title = 'Voice input requires Chrome / Edge';
+    micBtn.addEventListener('click', () => showToast('Voice input is supported in Chrome & Edge'));
+    return;
+  }
+
+  const rec = new SR();
+  rec.lang = 'en-IN';
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  state.recognition = rec;
+
+  let finalTranscript = '';
+
+  rec.onstart = () => {
+    state.listening = true;
+    finalTranscript = '';
+    micBtn.classList.add('listening');
+    micBtn.textContent = '■';
+    $('msgInput').placeholder = 'Listening... speak now';
+    stopSpeaking();
+  };
+
+  rec.onresult = event => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const t = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalTranscript += t + ' ';
+      else interim += t;
+    }
+    $('msgInput').value = (finalTranscript + interim).trim();
+  };
+
+  rec.onerror = event => {
+    const msg =
+      event.error === 'not-allowed'
+        ? 'Microphone permission denied'
+        : event.error === 'no-speech'
+          ? 'No speech detected — try again'
+          : `Voice error: ${event.error}`;
+    showToast(msg);
+  };
+
+  rec.onend = () => {
+    state.listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎤';
+    $('msgInput').placeholder = 'Type or tap 🎤 to tell Genie...';
+    const text = finalTranscript.trim();
+    if (text) sendChat(text);
+  };
+
+  micBtn.addEventListener('click', () => {
+    if (state.listening) {
+      rec.stop();
+    } else {
+      try { rec.start(); } catch {}
+    }
+  });
+}
+
+function addChatMsg(text, cls = 'bot', { speak = false } = {}) {
   const log = $('chatLog');
-  log.append(el('div', { className: 'msg ' + cls, text }));
+  if (cls === 'bot' && 'speechSynthesis' in window) {
+    const wrap = el('div', { className: 'msg-wrap' }, [
+      el('div', { className: 'msg bot', text }),
+      el('button', {
+        className: 'speak-btn',
+        type: 'button',
+        text: '🔊 Listen',
+        onClick: () => speakText(text),
+      }),
+    ]);
+    log.append(wrap);
+    if (speak && state.ttsEnabled) speakText(text);
+  } else {
+    log.append(el('div', { className: 'msg ' + cls, text }));
+  }
   log.scrollTop = log.scrollHeight;
 }
 
@@ -701,7 +825,7 @@ async function sendChat(text) {
         if (!dataStr) continue;
         const data = JSON.parse(dataStr);
         if (evt === 'tool') addTrace(data);
-        else if (evt === 'reply') addChatMsg(data.reply, 'bot');
+        else if (evt === 'reply') addChatMsg(data.reply, 'bot', { speak: true });
         else if (evt === 'done') finalPayload = data;
         else if (evt === 'error') addChatMsg('Error: ' + data.error, 'err');
       }
@@ -753,6 +877,10 @@ async function enterApp(profile) {
 }
 
 function exitApp() {
+  stopSpeaking();
+  if (state.listening && state.recognition) {
+    try { state.recognition.stop(); } catch {}
+  }
   if (state.activeStream) {
     state.activeStream.close();
     state.activeStream = null;
@@ -842,12 +970,24 @@ $('confirmNoBtn').addEventListener('click', () => {
 });
 
 $('resetChatBtn').addEventListener('click', async () => {
+  stopSpeaking();
   await api('/api/chat/reset', { method: 'POST' });
   $('chatLog').textContent = '';
   state.chatPending = false;
   if (state.previewSource === 'chat') renderPreviewCard(null);
   addChatMsg('Started a fresh chat. Your cart is still intact.', 'bot');
 });
+
+$('ttsToggleBtn').addEventListener('click', () => {
+  state.ttsEnabled = !state.ttsEnabled;
+  localStorage.setItem('twiggy_tts', state.ttsEnabled ? '1' : '0');
+  renderTtsButton();
+  if (!state.ttsEnabled) stopSpeaking();
+  showToast(state.ttsEnabled ? 'Voice replies enabled' : 'Voice replies muted');
+});
+
+renderTtsButton();
+initVoiceInput();
 
 $('profileForm').addEventListener('submit', async e => {
   e.preventDefault();

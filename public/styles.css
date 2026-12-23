@@ -292,6 +292,24 @@ details.trace pre { margin: 6px 0 2px; font: 10.5px/1.4 var(--mono); white-space
   flex: 1; border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 13px; outline: none;
 }
 .chat-form input:focus { border-color: var(--brand); }
+.mic-btn { width: 34px; padding: 0; display: grid; place-items: center; font-size: 15px; flex-shrink: 0; }
+.mic-btn.listening {
+  background: var(--bad); border-color: var(--bad); color: #fff;
+  animation: mic-pulse 1.1s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+.tts-btn.active { background: var(--brand-soft); color: var(--brand); }
+.msg-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 92%; }
+.msg-wrap.user { align-self: flex-end; align-items: flex-end; }
+.msg-wrap .msg { max-width: 100%; }
+.speak-btn {
+  border: 0; background: transparent; color: var(--muted); font-size: 11px;
+  cursor: pointer; padding: 1px 4px; border-radius: 5px; font-weight: 600;
+}
+.speak-btn:hover { background: #eef0f3; color: var(--brand); }
 
 .preview-card {
   margin: 0 12px 8px; border: 2px solid var(--brand); background: var(--brand-soft);

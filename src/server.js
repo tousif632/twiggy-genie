@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import * as c from './core.js';
 import { TOOLS, run } from './tools.js';
-import { chat, resetChat } from './genie.js';
+import { chat, resetChat, getProviders } from './genie.js';
 import { isDbConfigured } from './db/index.js';
 import {
   hydrateFromDb,
@@ -135,14 +135,18 @@ function validateChatMessage(body) {
 }
 
 app.get('/api/health', (req, res) => {
-  const hasPrimary = Boolean(process.env.LLM_BASE_URL && process.env.LLM_API_KEY && process.env.LLM_MODEL);
-  const hasFallback = Boolean(process.env.FALLBACK_LLM_BASE_URL && process.env.FALLBACK_LLM_API_KEY && process.env.FALLBACK_LLM_MODEL);
+  let providerCount = 0;
+  try {
+    providerCount = getProviders().length;
+  } catch {
+    providerCount = 0;
+  }
   res.json({
     ok: true,
     storage: isDbConfigured() ? 'postgres' : 'memory',
     enforce_hours: process.env.ENFORCE_HOURS === '1',
-    llm_configured: hasPrimary || hasFallback,
-    llm_providers: Number(hasPrimary) + Number(hasFallback),
+    llm_configured: providerCount > 0,
+    llm_providers: providerCount,
   });
 });
 

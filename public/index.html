@@ -172,7 +172,10 @@
               <div style="font-weight:800;font-size:15px">✨ Genie AI</div>
               <div id="aiSub" class="muted" style="font-size:11px">Ask to search, compare &amp; order safely</div>
             </div>
-            <button id="resetChatBtn" class="btn ghost sm" type="button">New chat</button>
+            <div class="row" style="gap:4px">
+              <button id="ttsToggleBtn" class="btn ghost sm tts-btn" type="button" title="Auto-read Genie replies aloud">🔇</button>
+              <button id="resetChatBtn" class="btn ghost sm" type="button">New chat</button>
+            </div>
           </div>
           <div class="sidebar-tabs">
             <button id="sideChatTab" class="sidebar-tab active" type="button">Chat</button>
@@ -206,7 +209,8 @@
           </div>
 
           <form id="chatForm" class="chat-form">
-            <input id="msgInput" placeholder="Tell Genie what you want to eat..." autocomplete="off">
+            <button id="micBtn" class="btn secondary sm mic-btn" type="button" title="Speak to Genie (English / Hinglish)" aria-label="Voice input">🎤</button>
+            <input id="msgInput" placeholder="Type or tap 🎤 to tell Genie..." autocomplete="off">
             <button id="sendBtn" class="btn sm" type="submit">Send</button>
           </form>
         </div>
