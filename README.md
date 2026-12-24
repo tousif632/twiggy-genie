@@ -45,13 +45,36 @@ Node 20+.
   - Runs all 40 intents in `data/intents.json` with a scripted `"yes"` turn after preview.
   - Reports task success rate, constraint violations, avg tool calls, avg/p50/p95 latency, token breakdown, and estimated cost.
 
-## Test token
+## Test logins & token
+- **Web app:** Sign up directly on [https://twiggy-genie-93rp.onrender.com](https://twiggy-genie-93rp.onrender.com) with any email and an 8+ character password (persisted in Neon Postgres).
+- **Automated eval / MCP test token (`POST /api/eval/token`):**
 ```sh
 curl -X POST https://twiggy-genie-93rp.onrender.com/api/eval/token \
   -H "content-type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 *(Or replace with `http://localhost:3000` for local testing.)*
+
+## Feature status
+| Requirement | Status | Notes |
+|---|---|---|
+| **M1** Auth & profile | Done | `scrypt` + `timingSafeEqual`, `httpOnly` cookie, SHA-256 bearer tokens, profile edit + city switcher, Neon Postgres |
+| **M2** Commerce API | Done | All filters, haversine ETA, `is_open`, IST midnight hours (`ENFORCE_HOURS`), `empty_reason`, `hidden_count`, lifecycle, cancel |
+| **M3** MCP server (`/mcp`) | Done | Streamable HTTP, Bearer-only `401`, exact 8 typed tools, 5-min SHA-256 `confirmation_id`, `> ₹2,000` gate, `15/15` live checks |
+| **M4** Genie agent | Done | Multi-turn (`"order dosa" → "make it two" → "yes"`), clarifying questions, server-only `place_order`, Yes/No card |
+| **M5** Guardrails in code | Done | 4 diets, 7 allergens + aliases, monotonic limits + `max_total`, all 8 injected restaurants stripped, no AI address tool |
+| **M6** Evals | Done | All 40 intents (`33/40`, `0` violations, `0` early places) + 4/4 multi-turn/Hinglish/weather evals |
+| **G1** Streaming + tool trace | Done | SSE `/api/chat/stream` + collapsible tool trace |
+| **G2** Usual / preference memory | Done | `/api/usual` strip + chat `get_usual_orders` tool |
+| **G3** Live order tracking | Done | SSE `/api/orders/:id/stream` pushed into banner & chat |
+| **Bonus** Voice, Hinglish, Weather, Group | Done | Web Speech API (`en-IN`), Hinglish, IST + Open-Meteo weather, shareable group ordering w/ combined allergens |
+
+## AI usage log
+- Used **Antigravity (AI coding assistant)** during development for:
+  - Auditing the starter codebase against the implementation plan and discovering critical bugs (Windows `express.static` path bug, `search()` overwriting dish names with restaurant names, `zod-to-json-schema` returning empty `{}` schemas under Zod 4, cross-provider `reasoning_content` / `thought_signature` `400`s).
+  - Implementing the Swiggy/Zomato-style UI (`public/`), Neon Postgres + Drizzle layer (`src/db/`), 3-provider LLM failover (`src/genie.js`), context/weather service (`src/context.js`), group ordering (`src/group.js`), vector diagram (`architecture.svg`), keep-alive workflow, and expanded unit/live tests.
+  - Running live evals (`evals/run.js`, `evals/multiturn.js`) and fixing prompt/tool failures (`15/40 → 33/40`, `0` violations).
+  - All security guardrails, confirmation logic, and live production checks were verified directly by automated tests (`20/20` unit, `15/15` live MCP).
 
 ## MCP connection
 - URL: `/mcp` (Streamable HTTP)
