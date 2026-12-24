@@ -8,6 +8,8 @@ Order food safely from any AI assistant over MCP or through Genie's own Swiggy/Z
 - **Database:** Neon Postgres + Drizzle ORM (11 tables, 120 restaurants, 3,000 dishes)
 - **Live verification:** **15 / 15** production & hidden-style MCP tests passed (`storage: "postgres"`, `llm_providers: 7`, `ENFORCE_HOURS=0`, all 8 injected restaurants clean, `> ₹2,000` double-ack & confirmation ID isolation verified).
 
+![Twiggy Genie System Architecture](./architecture.svg)
+
 Node 20+.
 
 ## Setup & run

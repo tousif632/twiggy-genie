@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#eef2f6"/>
+    </linearGradient>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fc8019"/>
+      <stop offset="100%" stop-color="#e23744"/>
+    </linearGradient>
+    <linearGradient id="dbGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+    <linearGradient id="guardGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <filter id="shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fc8019"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="720" fill="url(#bg)"/>
+
+  <!-- Header -->
+  <rect x="32" y="22" width="42" height="42" rx="11" fill="url(#brandGrad)" filter="url(#shadow)"/>
+  <text x="53" y="50" text-anchor="middle" font-size="23" font-weight="800" fill="#ffffff">T</text>
+  <text x="88" y="42" font-size="24" font-weight="800" fill="#0f172a">Twiggy <tspan fill="#fc8019">Genie</tspan> — System Architecture</text>
+  <text x="88" y="62" font-size="13" fill="#64748b">The AI model is never trusted: server code in src/core.js enforces every diet, allergen, budget, injection &amp; confirmation rule.</text>
+
+  <!-- Column 1: Clients -->
+  <text x="128" y="102" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.2" fill="#64748b">CLIENTS</text>
+
+  <!-- External MCP Clients -->
+  <g filter="url(#shadow)">
+    <rect x="32" y="118" width="192" height="122" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="32" y="118" width="192" height="8" rx="4" fill="#6366f1"/>
+    <text x="128" y="150" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">External AI Clients</text>
+    <text x="128" y="172" text-anchor="middle" font-size="11.5" fill="#475569">Claude Desktop · Cursor</text>
+    <text x="128" y="189" text-anchor="middle" font-size="11.5" fill="#475569">MCP Inspector · Eval Tests</text>
+    <rect x="52" y="204" width="152" height="22" rx="11" fill="#eef2ff"/>
+    <text x="128" y="219" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4338ca">Authorization: Bearer &lt;token&gt;</text>
+  </g>
+
+  <!-- Web App Client -->
+  <g filter="url(#shadow)">
+    <rect x="32" y="268" width="192" height="162" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="32" y="268" width="192" height="8" rx="4" fill="#fc8019"/>
+    <text x="128" y="300" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Genie Web App</text>
+    <text x="128" y="321" text-anchor="middle" font-size="11.5" fill="#475569">Swiggy / Zomato Browse UI</text>
+    <text x="128" y="338" text-anchor="middle" font-size="11.5" fill="#475569">Sticky Genie AI Sidebar</text>
+    <text x="128" y="355" text-anchor="middle" font-size="11.5" fill="#475569">Voice In/Out (en-IN) · Hinglish</text>
+    <text x="128" y="372" text-anchor="middle" font-size="11.5" fill="#475569">City Switcher · Live SSE Orders</text>
+    <rect x="52" y="388" width="152" height="22" rx="11" fill="#fff4eb"/>
+    <text x="128" y="403" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c2410c">httpOnly Session Cookie + SSE</text>
+  </g>
+
+  <!-- Group Guest Page -->
+  <g filter="url(#shadow)">
+    <rect x="32" y="458" width="192" height="114" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="32" y="458" width="192" height="8" rx="4" fill="#ec4899"/>
+    <text x="128" y="490" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">Group Order Guests</text>
+    <text x="128" y="511" text-anchor="middle" font-size="11.5" fill="#475569">/group.html?code=grp_...</text>
+    <text x="128" y="528" text-anchor="middle" font-size="11.5" fill="#475569">No login · Diet &amp; Allergens</text>
+    <rect x="54" y="541" width="148" height="20" rx="10" fill="#fdf2f8"/>
+    <text x="128" y="555" text-anchor="middle" font-size="10" font-weight="700" fill="#be185d">Host-Only Confirmation Gate</text>
+  </g>
+
+  <!-- Main Server Container -->
+  <rect x="276" y="88" width="600" height="546" rx="18" fill="#ffffff" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="6,4"/>
+  <rect x="296" y="76" width="290" height="24" rx="12" fill="#0f172a"/>
+  <text x="441" y="92" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="0.6" fill="#ffffff">EXPRESS SERVER · NODE 20+ (RENDER)</text>
+
+  <!-- Entry Layer: /mcp and /api/* -->
+  <g filter="url(#shadow)">
+    <rect x="304" y="122" width="256" height="106" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="432" y="146" text-anchor="middle" font-size="13.5" font-weight="800" fill="#312e81">MCP Server (/mcp)</text>
+    <text x="432" y="165" text-anchor="middle" font-size="11" fill="#3730a3">Streamable HTTP · Bearer-Only (401)</text>
+    <text x="432" y="183" text-anchor="middle" font-size="10.5" fill="#4338ca">search_restaurants · get_menu · add_to_cart</text>
+    <text x="432" y="198" text-anchor="middle" font-size="10.5" fill="#4338ca">view_cart · preview_order · place_order</text>
+    <text x="432" y="213" text-anchor="middle" font-size="10.5" fill="#4338ca">track_order · cancel_order (8 typed tools)</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="304" y="256" width="256" height="118" rx="12" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
+    <text x="432" y="280" text-anchor="middle" font-size="13.5" font-weight="800" fill="#9a3412">REST &amp; SSE API (/api/*)</text>
+    <text x="432" y="299" text-anchor="middle" font-size="10.5" fill="#7c2d12">/api/signup · /api/login · /api/profile · /api/tokens</text>
+    <text x="432" y="315" text-anchor="middle" font-size="10.5" fill="#7c2d12">/api/eval/token (rate-limited test profile)</text>
+    <text x="432" y="331" text-anchor="middle" font-size="10.5" fill="#7c2d12">/api/restaurants · /api/cart/* · /api/usual</text>
+    <text x="432" y="347" text-anchor="middle" font-size="10.5" fill="#7c2d12">/api/chat/stream (G1) · /api/orders/:id/stream (G3)</text>
+    <text x="432" y="363" text-anchor="middle" font-size="10.5" fill="#7c2d12">/api/context (IST meal + weather)</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="304" y="458" width="256" height="92" rx="12" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.5"/>
+    <text x="432" y="482" text-anchor="middle" font-size="13.5" font-weight="800" fill="#9d174d">Group Engine (src/group.js)</text>
+    <text x="432" y="502" text-anchor="middle" font-size="10.5" fill="#831843">/api/groups · /join · /items · /preview · /place</text>
+    <text x="432" y="519" text-anchor="middle" font-size="10.5" fill="#831843">Strictest diet + UNION of all member allergens</text>
+    <text x="432" y="536" text-anchor="middle" font-size="10.5" fill="#831843">Conflict detection · Host-only confirmation ID</text>
+  </g>
+
+  <!-- Shared Layer: Genie Agent + Tools + Context -->
+  <g filter="url(#shadow)">
+    <rect x="596" y="256" width="254" height="126" rx="12" fill="#fefce8" stroke="#facc15" stroke-width="1.5"/>
+    <text x="723" y="279" text-anchor="middle" font-size="13.5" font-weight="800" fill="#854d0e">Genie Agent (src/genie.js)</text>
+    <text x="723" y="298" text-anchor="middle" font-size="10.5" fill="#713f12">NO place_order tool exposed to model</text>
+    <text x="723" y="314" text-anchor="middle" font-size="10.5" fill="#713f12">z.toJSONSchema() · arg coercion · msg sanitize</text>
+    <text x="723" y="330" text-anchor="middle" font-size="10.5" fill="#713f12">Auto-preview · compact output (-55% tok)</text>
+    <text x="723" y="346" text-anchor="middle" font-size="10.5" fill="#713f12">+ get_usual_orders (G2) · get_context</text>
+    <rect x="614" y="354" width="218" height="20" rx="10" fill="#fef08a"/>
+    <text x="723" y="368" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Server executes place_order ONLY on "yes"</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="596" y="122" width="254" height="82" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="723" y="148" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Shared Tool Layer (src/tools.js)</text>
+    <text x="723" y="168" text-anchor="middle" font-size="10.5" fill="#334155">Zod input &amp; output schemas</text>
+    <text x="723" y="185" text-anchor="middle" font-size="10.5" fill="#334155">Single contract shared by MCP &amp; Genie</text>
+  </g>
+
+  <!-- Guardrails Core Engine (Dark Hero Box) -->
+  <g filter="url(#shadow)">
+    <rect x="596" y="418" width="254" height="190" rx="14" fill="url(#guardGrad)"/>
+    <text x="723" y="445" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">🛡 Core Engine (src/core.js)</text>
+    <line x1="620" y1="456" x2="826" y2="456" stroke="#334155" stroke-width="1"/>
+    <text x="723" y="476" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ 4 diets + 7 allergens &amp; alias mapping</text>
+    <text x="723" y="494" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ Monotonic tightening + max_total cap</text>
+    <text x="723" y="512" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ Strip restaurant description (anti-injection)</text>
+    <text x="723" y="530" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ Single-use 5-min SHA-256 confirm ID</text>
+    <text x="723" y="548" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ &gt;₹2,000 double preview ack gate</text>
+    <text x="723" y="566" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ IST hours (18:00-02:00) · ETA (20 km/h)</text>
+    <text x="723" y="584" text-anchor="middle" font-size="10.8" fill="#e2e8f0">✓ One restaurant/cart · User isolation</text>
+    <text x="723" y="601" text-anchor="middle" font-size="10" font-weight="700" fill="#34d399">Order lifecycle: PLACED → DELIVERED</text>
+  </g>
+
+  <!-- Context Box -->
+  <g filter="url(#shadow)">
+    <rect x="304" y="568" width="256" height="44" rx="10" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.3"/>
+    <text x="432" y="587" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0369a1">Context Service (src/context.js)</text>
+    <text x="432" y="602" text-anchor="middle" font-size="10" fill="#075985">IST meal slot + Open-Meteo weather (10m cache)</text>
+  </g>
+
+  <!-- Column 3: External Services & DB -->
+  <text x="1046" y="102" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.2" fill="#64748b">EXTERNAL &amp; DATA</text>
+
+  <!-- 3-Provider LLM Failover -->
+  <g filter="url(#shadow)">
+    <rect x="924" y="118" width="244" height="170" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="924" y="118" width="244" height="8" rx="4" fill="#f59e0b"/>
+    <text x="1046" y="148" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">3-Provider LLM Failover Pool</text>
+    <rect x="942" y="160" width="208" height="32" rx="7" fill="#fff7ed" stroke="#fed7aa"/>
+    <text x="1046" y="174" text-anchor="middle" font-size="11" font-weight="700" fill="#9a3412">1. Groq (Primary)</text>
+    <text x="1046" y="187" text-anchor="middle" font-size="9.5" fill="#7c2d12">gpt-oss-120b · gpt-oss-20b · qwen3.8-27b</text>
+    <rect x="942" y="199" width="208" height="32" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="1046" y="213" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">2. Gemini (Fallback #1)</text>
+    <text x="1046" y="226" text-anchor="middle" font-size="9.5" fill="#1e3a8a">gemini-2.5-flash-lite · gemini-2.5-flash</text>
+    <rect x="942" y="238" width="208" height="32" rx="7" fill="#f5f3ff" stroke="#ddd6fe"/>
+    <text x="1046" y="252" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">3. NaraRouter (Fallback #2)</text>
+    <text x="1046" y="265" text-anchor="middle" font-size="9.5" fill="#4c1d95">glm-5.3-flash-free · mistral-medium-free</text>
+  </g>
+
+  <!-- Open-Meteo -->
+  <g filter="url(#shadow)">
+    <rect x="924" y="314" width="244" height="72" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="924" y="314" width="244" height="8" rx="4" fill="#0ea5e9"/>
+    <text x="1046" y="346" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">Open-Meteo Weather API</text>
+    <text x="1046" y="366" text-anchor="middle" font-size="11" fill="#475569">Live city temp &amp; condition (free, no key)</text>
+  </g>
+
+  <!-- Neon Postgres -->
+  <g filter="url(#shadow)">
+    <rect x="924" y="418" width="244" height="190" rx="14" fill="url(#dbGrad)"/>
+    <ellipse cx="1046" cy="442" rx="92" ry="12" fill="#14b8a6" opacity="0.35"/>
+    <text x="1046" y="447" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff">Neon Postgres + Drizzle</text>
+    <text x="1046" y="472" text-anchor="middle" font-size="10.8" fill="#ccfbf1">users · profiles · api_tokens</text>
+    <text x="1046" y="490" text-anchor="middle" font-size="10.8" fill="#ccfbf1">restaurants (120) · dishes (3,000)</text>
+    <text x="1046" y="508" text-anchor="middle" font-size="10.8" fill="#ccfbf1">carts · cart_items · confirmations</text>
+    <text x="1046" y="526" text-anchor="middle" font-size="10.8" fill="#ccfbf1">orders · order_items · chat_messages</text>
+    <rect x="944" y="544" width="204" height="24" rx="12" fill="rgba(255,255,255,0.16)"/>
+    <text x="1046" y="560" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">SELECT ... FOR UPDATE tx lock</text>
+    <text x="1046" y="586" text-anchor="middle" font-size="10" fill="#99f6e4">Auto-fallback to memory if unset</text>
+  </g>
+
+  <!-- Keep-alive badge -->
+  <g filter="url(#shadow)">
+    <rect x="924" y="630" width="244" height="44" rx="11" fill="#ecfdf5" stroke="#10b981" stroke-width="1.2"/>
+    <text x="1046" y="649" text-anchor="middle" font-size="11" font-weight="800" fill="#065f46">GitHub Actions Keep-Alive</text>
+    <text x="1046" y="664" text-anchor="middle" font-size="9.8" fill="#047857">Pings /api/health every 10 min</text>
+  </g>
+
+  <!-- Arrows -->
+  <line x1="224" y1="176" x2="300" y2="176" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="224" y1="320" x2="300" y2="320" stroke="#fc8019" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+  <line x1="224" y1="510" x2="300" y2="510" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <line x1="560" y1="163" x2="592" y2="163" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="560" y1="315" x2="592" y2="315" stroke="#fc8019" stroke-width="2" marker-end="url(#arrowOrange)"/>
+  <line x1="723" y1="256" x2="723" y2="208" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="723" y1="204" x2="723" y2="414" stroke="#475569" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <line x1="560" y1="360" x2="594" y2="450" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="560" y1="504" x2="592" y2="504" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Genie -> LLM Pool -->
+  <line x1="850" y1="286" x2="920" y2="205" stroke="#fc8019" stroke-width="2.2" marker-end="url(#arrowOrange)"/>
+  <!-- Context -> Open-Meteo -->
+  <path d="M 560 590 C 890 590, 880 350, 920 350" fill="none" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <!-- Core -> Neon Postgres -->
+  <line x1="850" y1="513" x2="920" y2="513" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arrowTeal)"/>
+
+  <!-- Footer legend -->
+  <text x="32" y="666" font-size="11.5" font-weight="700" fill="#475569">Verification:</text>
+  <text x="115" y="666" font-size="11.5" fill="#64748b">20/20 unit tests · 15/15 live MCP hidden-style tests · 33/40 full eval (0 violations) · 4/4 multi-turn eval</text>
+  <text x="32" y="688" font-size="11" fill="#94a3b8">Live: https://twiggy-genie-93rp.onrender.com   ·   MCP: https://twiggy-genie-93rp.onrender.com/mcp   ·   Repo: github.com/tousif632/twiggy-genie</text>
+</svg>

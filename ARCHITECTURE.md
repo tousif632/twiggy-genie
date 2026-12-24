@@ -1,5 +1,7 @@
 # Architecture
 
+![Twiggy Genie System Architecture](./architecture.svg)
+
 ```mermaid
 flowchart LR
   subgraph Clients["Clients"]
