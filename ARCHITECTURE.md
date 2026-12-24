@@ -1,10 +1,32 @@
 # Architecture
 
-```text
-Claude / Cursor / MCP Inspector ──┐
-                                  ├──> MCP (/mcp) ───────┐
-Genie Web App (/api/chat/stream) ─┘                      ├──> src/tools.js ──> src/core.js (guardrails & state)
-REST API (/api/*) ───────────────────────────────────────┘
+```mermaid
+flowchart LR
+  subgraph Clients["Clients"]
+    EXT["Claude / Cursor / MCP Inspector"]
+    WEB["Swiggy/Zomato Web UI (Voice + SSE)"]
+  end
+
+  subgraph Server["Twiggy Server (Express + Node 20+)"]
+    MCP["MCP Server (/mcp)\nBearer Auth + 8 Typed Tools"]
+    API["REST API (/api/*)\nhttpOnly Cookie + SSE Streams"]
+    AGENT["Genie Agent (src/genie.js)\n3-Provider Failover + Auto-Preview"]
+    CTX["Context Service (src/context.js)\nIST Meal Slot + Open-Meteo"]
+    TOOLS["Shared Tool Layer (src/tools.js)"]
+    CORE["Guardrail & Commerce Engine (src/core.js)\nDiet · Allergens · Budget · ETA · Confirmation ID"]
+  end
+
+  DB[("Neon Postgres + Drizzle ORM\n11 Tables + FOR UPDATE Lock")]
+
+  EXT -->|Bearer Token| MCP
+  WEB -->|httpOnly Cookie + SSE| API
+  API --> AGENT
+  API --> CORE
+  AGENT -->|No place_order tool| TOOLS
+  AGENT --> CTX
+  MCP --> TOOLS
+  TOOLS --> CORE
+  CORE --> DB
 ```
 
 ## Core principle
@@ -15,7 +37,7 @@ The AI model is never trusted. It can suggest anything; server code in `src/core
 - **Canonical allergens & aliases**: Maps terms like `nuts` (`peanut`, `tree_nut`), `prawns` (`shellfish`), `milk` (`dairy`), and `wheat` (`gluten`). Unknown values fail with `BAD_ALLERGEN` rather than being ignored.
 - **Monotonic tightening**: Chat can only make diet, allergen, or `max_total` budget limits stricter than the saved profile, never weaker.
 - **No silent filter relaxation**: When `search` finds nothing, it returns `empty_reason` naming the filter that removed the remaining dishes.
-- **One restaurant per cart**: Switching restaurants requires clearing existing items with `qty: 0` first.
+- **One restaurant per cart**: Switching restaurants requires clearing existing items with `qty: 0` first, and the error names the restaurant currently in the cart.
 - **User isolation**: `user_id` is always resolved from the hashed bearer token or `httpOnly` session cookie, never from tool arguments.
 
 ## Prompt injection defense
@@ -29,7 +51,7 @@ The AI model is never trusted. It can suggest anything; server code in `src/core
 - Totals strictly above `₹2,000` return `needs_high_value_ack: true` (and no `confirmation_id`) on the first call. Only a second call with `acknowledge_high_value: true` for the same cart issues an ID.
 - `place_order` validates the ID in constant time (`crypto.timingSafeEqual`), checks expiry, ownership, unused status, and cart hash, re-runs all diet/allergen/open/`max_total` checks, consumes the ID synchronously, creates the order, clears the cart, and resets session limits.
 - In Genie (`src/genie.js`), the model does **not** have the `place_order` tool. Server code calls `place_order` only when the user explicitly confirms (`yes` or the preview card button).
-- **Multi-provider failover**: Genie supports an optional `FALLBACK_LLM_*` provider (e.g. Groq primary + Gemini fallback). On `429` or `5xx`, the failing provider enters cooldown (short cooldown for TPM/transient errors, 1 hour for daily quota exhaustion) and requests automatically switch to the other provider.
+- **Multi-provider failover**: Genie rotates automatically across `LLM_*`, `FALLBACK_LLM_*`, `FALLBACK2_LLM_*`, and comma-separated models on `429`/`5xx`, stripping provider-specific fields (`reasoning_content`, `extra_content`) before resending history.
 
 ## Known limits
 - **External MCP clients**: A `confirmation_id` proves `preview_order` was called, not that a human approved it. An outside MCP client could call `preview_order` and `place_order` back-to-back, so external clients rely on their own tool permission prompt.

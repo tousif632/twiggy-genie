@@ -96,7 +96,10 @@
 
           <div class="row-between" style="margin-bottom:8px">
             <h2 id="browseHeading" class="section-title" style="margin:0">Top restaurants near you</h2>
-            <span id="restCount" class="muted"></span>
+            <div class="row">
+              <span id="weatherBadge" class="db-badge hidden" style="background:#e0f2fe;color:#0369a1"></span>
+              <span id="restCount" class="muted"></span>
+            </div>
           </div>
 
           <div id="filterChips" class="chip-row">
@@ -209,9 +212,9 @@
 
           <div class="quick-chips">
             <button class="quick-chip" data-prompt="order something spicy under 300 in 30 minutes" type="button">🌶 Spicy &lt;₹300</button>
-            <button class="quick-chip" data-prompt="get me a light jain lunch" type="button">🌿 Light Jain</button>
+            <button class="quick-chip" data-prompt="what fits the weather and time right now?" type="button">🌤 Weather pick</button>
+            <button class="quick-chip" data-prompt="order my usual" type="button">🔁 My usual</button>
             <button class="quick-chip" data-prompt="kuch veg dikhao under 300 bina peanuts ke" type="button">Hinglish</button>
-            <button class="quick-chip" data-prompt="something nice" type="button">Surprise me</button>
           </div>
 
           <form id="chatForm" class="chat-form">

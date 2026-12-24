@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import * as c from './core.js';
 import { TOOLS, run } from './tools.js';
 import { chat, resetChat, getProviders } from './genie.js';
+import { getUserContext } from './context.js';
 import { isDbConfigured } from './db/index.js';
 import {
   hydrateFromDb,
@@ -300,6 +301,7 @@ app.get('/api/orders/:id/stream', requireAuth, (req, res) => {
 });
 
 app.get('/api/usual', requireAuth, safe(req => ({ items: c.usualOrders(req.user) })));
+app.get('/api/context', requireAuth, safe(req => getUserContext(req.user)));
 app.post('/api/chat/reset', requireAuth, safe(req => {
   resetChat(req.user);
   return { ok: true };
@@ -357,10 +359,19 @@ app.post('/api/chat/stream', requireAuth, async (req, res) => {
         }
       },
     });
+    // Await durable Postgres writes before closing the SSE stream.
     for (const t of out.trace) {
-      bgSync(`tool ${t.name}`, () => syncToolSideEffects(req.user, t.name, t.args, t.result));
+      try {
+        await syncToolSideEffects(req.user, t.name, t.args, t.result);
+      } catch (dbErr) {
+        console.error(`[db] tool ${t.name} failed:`, dbErr.message);
+      }
     }
-    bgSync('chat assistant msg', () => persistChatMessage(req.user.id, 'assistant', out.reply));
+    try {
+      await persistChatMessage(req.user.id, 'assistant', out.reply);
+    } catch (dbErr) {
+      console.error('[db] chat assistant msg failed:', dbErr.message);
+    }
   } catch (e) {
     send('error', { error: e.message, code: e.code || 'CHAT_ERROR' });
   } finally {

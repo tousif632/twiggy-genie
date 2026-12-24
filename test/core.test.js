@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../src/core.js';
 import { chat, getProviders, modelTools, resetProviderCooldowns } from '../src/genie.js';
+import { getTimeOfDayIST } from '../src/context.js';
 
 const mk = (o = {}) => c.createUser({ diet: 'veg', city: 'Bengaluru', ...o });
 
@@ -241,7 +242,11 @@ test('one restaurant per cart enforcement', () => {
   const d1 = [...c.D.values()].find(d => d.restaurant_id === r1.id);
   const d2 = [...c.D.values()].find(d => d.restaurant_id === r2.id);
   c.add(u, { dish_id: d1.id, qty: 1 });
-  assert.throws(() => c.add(u, { dish_id: d2.id, qty: 1 }), /ONE_RESTAURANT_PER_CART/);
+  assert.throws(() => c.add(u, { dish_id: d2.id, qty: 1 }), err => {
+    assert.match(err.message, /ONE_RESTAURANT_PER_CART/);
+    assert.ok(err.message.includes(r1.name), 'expected current restaurant name in error');
+    return true;
+  });
   c.add(u, { dish_id: d1.id, qty: 0 });
   c.add(u, { dish_id: d2.id, qty: 1 });
   assert.equal(c.view(u).restaurant_id, r2.id);
@@ -579,4 +584,17 @@ test('genie strips provider-specific reasoning_content before re-sending history
       else process.env[k] = savedEnv[k];
     }
   }
+});
+
+test('getTimeOfDayIST classifies meal slots and chat includes get_usual_orders & get_context', () => {
+  assert.equal(getTimeOfDayIST(new Date('2026-06-01T08:00:00+05:30')).meal_slot, 'breakfast');
+  assert.equal(getTimeOfDayIST(new Date('2026-06-01T13:00:00+05:30')).meal_slot, 'lunch');
+  assert.equal(getTimeOfDayIST(new Date('2026-06-01T17:00:00+05:30')).meal_slot, 'evening snack');
+  assert.equal(getTimeOfDayIST(new Date('2026-06-01T20:30:00+05:30')).meal_slot, 'dinner');
+  assert.equal(getTimeOfDayIST(new Date('2026-06-02T00:30:00+05:30')).meal_slot, 'late night');
+
+  const names = modelTools.map(t => t.function.name);
+  assert.ok(names.includes('get_usual_orders'));
+  assert.ok(names.includes('get_context'));
+  assert.equal(names.includes('place_order'), false);
 });

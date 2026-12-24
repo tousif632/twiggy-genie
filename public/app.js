@@ -862,11 +862,27 @@ async function loadHealthBadge() {
   } catch {}
 }
 
+async function refreshContext() {
+  try {
+    const ctx = await api('/api/context');
+    const wb = $('weatherBadge');
+    if (!wb) return;
+    if (ctx.weather?.temp_c != null) {
+      wb.textContent = `🌤 ${ctx.weather.temp_c}°C · ${ctx.weather.condition} · ${ctx.meal_slot}`;
+    } else {
+      wb.textContent = `🕒 ${ctx.time_ist} IST · ${ctx.meal_slot}`;
+    }
+    wb.title = ctx.suggestion_hint || '';
+    wb.classList.remove('hidden');
+  } catch {}
+}
+
 async function enterApp(profile) {
   renderProfile(profile);
   $('authView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   loadHealthBadge();
+  refreshContext();
   state.cart = await api('/api/cart').catch(() => ({ items: [], total: 0, eta_min: 0, address: '' }));
   updateCartIndicators();
   renderCartPane();
@@ -944,7 +960,7 @@ $('citySelect').addEventListener('change', async e => {
     updateCartIndicators();
     renderCartPane();
     switchView('browse');
-    await Promise.all([refreshRestaurants(), refreshUsual()]);
+    await Promise.all([refreshRestaurants(), refreshUsual(), refreshContext()]);
     showToast(hadCart ? `Switched to ${newCity} (cart cleared)` : `Switched to ${newCity}`);
   } catch (err) {
     e.target.value = state.profile.city;

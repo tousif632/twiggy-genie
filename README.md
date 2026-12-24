@@ -84,15 +84,17 @@ curl -X POST https://twiggy-genie-93rp.onrender.com/api/eval/token \
   - **1 punctuation quirk**: Intent `25` (`"make it two"` on empty cart) asked *"Sure! Which dish would you like"* with 0 items added, missing only a trailing `?`.
   - **3 real model misses**: Intent `15` (Delhi chicken biryani), Intent `27` (listed desserts instead of adding top match), Intent `37` (asked instead of searching `diet:"jain"`).
 - Results saved in [evals/results.json](file:///d:/genie/twiggy-genie/twiggy/evals/results.json).
+- **Multi-turn / Hinglish / weather eval (`evals/multiturn.js`)**: **4 / 4 passed** — `"order a masala dosa" → "make it two" → "yes"` (`2x Masala Dosa (Large)`), empty-cart `"make it two"` clarifying question, Hinglish safe order (`₹114`, veg, peanut-free), and live weather/time suggestion (`16:16 IST · 26°C Partly cloudy` → `Pani Puri (Special)`).
 - Re-run: `node --env-file=.env evals/run.js` (supports `EVAL_LIMIT`, `EVAL_IDS`, and `EVAL_DELAY_MS`).
 
 ## Bonus features implemented
 - **G1 Streaming & collapsible tool trace**: SSE `/api/chat/stream` with live tool summaries in the Genie AI sidebar.
-- **G2 Your usual**: `/api/usual` counts past ordered items with live safety re-checks and 1-click reorder.
+- **G2 Your usual (UI + Chat)**: `/api/usual` and Genie's `get_usual_orders` tool count past ordered items with live safety re-checks and 1-click reorder.
 - **G3 Live order tracking**: SSE `/api/orders/:id/stream` pushes status updates into the tracking banner and chat.
 - **Voice input / output**: Browser Web Speech API (`SpeechRecognition` with `en-IN` for English/Hinglish + `speechSynthesis` auto-read toggle & per-message **Listen** button).
+- **Time-of-day & live weather suggestions**: `/api/context` and Genie's `get_context` tool combine IST meal slot with live **Open-Meteo** weather (cached 10 min, graceful fallback).
 - **Hinglish support**: Works across Genie chat and voice input.
 - **Multi-provider auto-failover**: Rotates automatically across `LLM_*`, `FALLBACK_LLM_*`, `FALLBACK2_LLM_*`, and comma-separated models on `429`/`5xx`.
 
 ## Not done yet (optional bonuses)
-- Time/weather suggestions and group ordering bonuses.
+- Group ordering bonus.

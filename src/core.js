@@ -450,7 +450,13 @@ export function add(u, { dish_id, qty, exclude_allergens, diet, max_total } = {}
   if (v.length) fail('ALLERGEN_BLOCKED', `${d.name} blocked (${v.join(', ')})`);
   if (!Number.isInteger(qty) || qty < 1 || qty > 50) fail('BAD_QTY', 'Quantity must be an integer between 0 and 50');
   if (Object.keys(u.cart).some(k => D.get(k).restaurant_id !== r.id)) {
-    fail('ONE_RESTAURANT_PER_CART', 'Ask the user before switching restaurants, then remove existing items with qty 0');
+    const curRestId = D.get(Object.keys(u.cart)[0])?.restaurant_id;
+    const curRest = curRestId ? R.get(curRestId) : null;
+    const curLabel = curRest ? `${curRest.name} (${curRest.id})` : 'another restaurant';
+    fail(
+      'ONE_RESTAURANT_PER_CART',
+      `Cart already has items from ${curLabel}. Ask the user before switching to ${r.name}, or remove existing items with qty 0 first`
+    );
   }
 
   const nextCart = { ...u.cart, [dish_id]: qty };
