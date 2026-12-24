@@ -600,6 +600,23 @@ export const getAccountByEmail = email => (email ? accounts.get(normEmail(email)
 
 export const getRawOrder = orderId => orders.get(orderId);
 
+export function createOrderRecord({ uid, restaurant_id, restaurant_name, items, total, address, eta_min }, now = new Date()) {
+  const o = {
+    order_id: id(6),
+    uid,
+    restaurant_id,
+    restaurant_name,
+    items: items.map(({ dish_id, name, price, qty }) => ({ dish_id, name, price, qty })),
+    total,
+    address,
+    eta_min,
+    placed: now.getTime(),
+    cancelled_at: null,
+  };
+  orders.set(o.order_id, o);
+  return track(users.get(uid), { order_id: o.order_id }, now);
+}
+
 export function hydrateState({ users: uList = [], tokens: tList = [], orders: oList = [] } = {}) {
   for (const u of uList) {
     const { account, ...user } = u;

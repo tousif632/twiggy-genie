@@ -75,14 +75,16 @@ async function api(url, opts = {}) {
 }
 
 function switchView(view) {
-  const map = { browse: 'viewBrowse', menu: 'viewMenu', orders: 'viewOrders', settings: 'viewSettings' };
+  const map = { browse: 'viewBrowse', menu: 'viewMenu', group: 'viewGroup', orders: 'viewOrders', settings: 'viewSettings' };
   for (const [k, id] of Object.entries(map)) {
     $(id).classList.toggle('hidden', k !== view);
   }
   $('navBrowse').classList.toggle('active', view === 'browse' || view === 'menu');
+  $('navGroup').classList.toggle('active', view === 'group');
   $('navOrders').classList.toggle('active', view === 'orders');
   $('navSettings').classList.toggle('active', view === 'settings');
   if (view === 'orders') refreshOrders();
+  if (view === 'group') refreshGroups();
 }
 
 function switchSidebar(tab) {
@@ -931,7 +933,166 @@ $('signupBtn').addEventListener('click', () => doAuth('signup'));
 $('loginBtn').addEventListener('click', () => doAuth('login'));
 $('logoutBtn').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); exitApp(); });
 $('brandHome').addEventListener('click', () => switchView('browse'));
+const groupConfirmations = {};
+const groupHighValueAck = {};
+
+async function refreshGroups() {
+  try {
+    const { groups } = await api('/api/groups');
+    const box = $('groupsList');
+    box.textContent = '';
+    if (!groups?.length) {
+      box.append(el('div', { className: 'empty-state', text: 'No group orders yet. Start one above and share the link!' }));
+      return;
+    }
+    for (const g of groups) {
+      const shareUrl = `${location.origin}/group.html?code=${encodeURIComponent(g.code)}`;
+      const al = g.combined_constraints.allergens.length ? ` · no ${g.combined_constraints.allergens.join(', ')}` : '';
+      const card = el('div', { className: 'panel-card' }, [
+        el('div', { className: 'row-between' }, [
+          el('div', {}, [
+            el('strong', { style: 'font-size:16px', text: g.name }),
+            el('div', { className: 'muted', text: `${g.city} · ${g.restaurant_name || 'Pick a restaurant'} · ${g.members.length} member(s)` }),
+          ]),
+          el('span', { className: 'status-pill ' + (g.status === 'PLACED' ? 'DELIVERED' : 'PLACED'), text: g.status === 'PLACED' ? `PLACED #${g.order_id}` : 'OPEN' }),
+        ]),
+        el('div', { className: 'shield-badge', style: 'margin-top:8px', text: `🛡 Combined: ${g.combined_constraints.diet}${al}` }),
+        el('div', { className: 'row', style: 'margin-top:10px' }, [
+          el('input', { value: shareUrl, readonly: 'true', style: 'flex:1;min-width:200px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;font-size:12px' }),
+          el('button', {
+            className: 'btn secondary sm',
+            type: 'button',
+            text: 'Copy link',
+            onClick: async () => {
+              try { await navigator.clipboard.writeText(shareUrl); showToast('Group link copied!'); }
+              catch { showToast(shareUrl); }
+            },
+          }),
+          el('a', { className: 'btn secondary sm', href: shareUrl, target: '_blank', style: 'text-decoration:none', text: 'Open guest page' }),
+        ]),
+      ]);
+
+      if (g.conflicts?.length) {
+        card.append(el('div', {
+          className: 'muted',
+          style: 'margin-top:8px;color:var(--warn);font-weight:700',
+          text: `⚠ Conflicts: ${g.conflicts.map(x => `${x.name} (${x.reasons.join(', ')})`).join('; ')}`,
+        }));
+      }
+
+      if (g.items.length) {
+        const list = el('div', { style: 'margin-top:10px' });
+        for (const i of g.items) {
+          list.append(el('div', { className: 'cart-row' }, [
+            el('div', {}, [
+              el('span', { style: 'font-weight:700', text: `${i.qty} × ${i.name}` }),
+              el('span', { className: 'muted', text: ` — ${i.added_by}` }),
+            ]),
+            el('div', { className: 'row' }, [
+              el('strong', { text: `₹${i.price * i.qty}` }),
+              g.status === 'OPEN'
+                ? el('button', {
+                    className: 'btn secondary sm',
+                    type: 'button',
+                    text: 'Remove',
+                    onClick: async () => {
+                      await api(`/api/groups/${encodeURIComponent(g.code)}/items`, {
+                        method: 'POST',
+                        body: JSON.stringify({ dish_id: i.dish_id, qty: 0, added_by: i.added_by }),
+                      });
+                      delete groupConfirmations[g.code];
+                      refreshGroups();
+                    },
+                  })
+                : null,
+            ]),
+          ]));
+        }
+        list.append(el('div', { className: 'cart-total' }, [
+          el('span', { text: `Total · ETA ~${g.eta_min} min` }),
+          el('span', { text: `₹${g.total}` }),
+        ]));
+        card.append(list);
+      }
+
+      if (g.status === 'OPEN' && g.items.length) {
+        const actions = el('div', { className: 'row', style: 'margin-top:10px' });
+        if (groupConfirmations[g.code]) {
+          actions.append(el('button', {
+            className: 'btn ok sm',
+            type: 'button',
+            text: `Confirm & Place Group Order (₹${g.total})`,
+            onClick: async () => {
+              try {
+                const res = await api(`/api/groups/${encodeURIComponent(g.code)}/place`, {
+                  method: 'POST',
+                  body: JSON.stringify({ confirmation_id: groupConfirmations[g.code] }),
+                });
+                delete groupConfirmations[g.code];
+                delete groupHighValueAck[g.code];
+                showToast(`Group order #${res.order.order_id} placed!`);
+                startOrderStream(res.order.order_id);
+                await refreshOrders();
+                await refreshGroups();
+                switchView('orders');
+              } catch (e) {
+                showToast(e.message);
+              }
+            },
+          }));
+        } else {
+          actions.append(el('button', {
+            className: 'btn sm',
+            type: 'button',
+            text: groupHighValueAck[g.code] ? `Accept ₹${g.total} (>₹2,000) & preview` : 'Preview group order',
+            onClick: async () => {
+              try {
+                const prev = await api(`/api/groups/${encodeURIComponent(g.code)}/preview`, {
+                  method: 'POST',
+                  body: JSON.stringify({ acknowledge_high_value: Boolean(groupHighValueAck[g.code]) }),
+                });
+                if (prev.needs_high_value_ack) {
+                  groupHighValueAck[g.code] = true;
+                  showToast(`Total is ₹${prev.total} (>₹2,000). Click again to accept.`);
+                } else {
+                  groupHighValueAck[g.code] = false;
+                  groupConfirmations[g.code] = prev.confirmation_id;
+                  showToast('Group preview ready — click Confirm & Place!');
+                }
+                refreshGroups();
+              } catch (e) {
+                showToast(e.message);
+              }
+            },
+          }));
+        }
+        actions.append(el('button', { className: 'btn secondary sm', type: 'button', text: 'Refresh', onClick: refreshGroups }));
+        card.append(actions);
+      }
+      box.append(card);
+    }
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
 $('navBrowse').addEventListener('click', () => { switchView('browse'); refreshRestaurants(); });
+$('navGroup').addEventListener('click', () => switchView('group'));
+$('createGroupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const res = await api('/api/groups', {
+      method: 'POST',
+      body: JSON.stringify({ name: $('groupNameInput').value.trim() }),
+    });
+    $('groupNameInput').value = '';
+    showToast('Group order created! Share the link with friends.');
+    await refreshGroups();
+    try { await navigator.clipboard.writeText(res.share_url); } catch {}
+  } catch (err) {
+    showToast(err.message);
+  }
+});
 $('navOrders').addEventListener('click', () => switchView('orders'));
 $('navSettings').addEventListener('click', () => switchView('settings'));
 $('backBrowseBtn').addEventListener('click', () => switchView('browse'));

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Twiggy Group Order</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-mark">
+        <div class="brand-logo" style="width:30px;height:30px;font-size:16px">T</div>
+        <div style="font-size:17px">Twiggy <span class="brand-accent">Group Order</span></div>
+      </div>
+      <span id="groupBadge" class="city-pill">Loading...</span>
+      <div class="nav-links">
+        <a href="/" class="btn secondary sm" style="text-decoration:none">Open Twiggy Genie</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:960px;margin:20px auto;padding:0 16px">
+    <div id="errBox" class="panel-card hidden" style="border-color:var(--bad);background:var(--bad-soft);color:var(--bad)"></div>
+
+    <div id="groupView" class="hidden">
+      <div class="panel-card">
+        <div class="row-between">
+          <div>
+            <h1 id="gTitle" style="margin:0;font-size:22px;font-weight:800">Group Order</h1>
+            <div id="gMeta" class="muted"></div>
+          </div>
+          <span id="gStatus" class="status-pill PLACED">OPEN</span>
+        </div>
+        <div id="gShield" class="shield-badge" style="margin-top:10px"></div>
+        <div id="gMembers" class="chip-row" style="margin-top:10px;margin-bottom:0"></div>
+      </div>
+
+      <div id="gConflicts" class="panel-card hidden" style="border-color:var(--warn);background:var(--warn-soft);color:#92400e"></div>
+
+      <!-- Join form -->
+      <div id="joinCard" class="panel-card">
+        <h2 class="section-title" style="font-size:16px">Join with your diet &amp; allergens</h2>
+        <p class="muted" style="margin-top:-4px">The group cart automatically enforces the <strong>strictest diet</strong> and <strong>every member's allergens</strong> combined.</p>
+        <form id="joinForm" class="row">
+          <input id="jName" placeholder="Your name" required style="flex:1;min-width:140px;padding:9px 11px;border:1px solid var(--border);border-radius:10px">
+          <select id="jDiet" style="padding:9px 11px;border:1px solid var(--border);border-radius:10px">
+            <option value="nonveg">Non-veg</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="veg">Veg</option>
+            <option value="jain">Jain</option>
+          </select>
+          <input id="jAllergens" placeholder="Allergens (e.g. peanut, dairy)" style="flex:1;min-width:180px;padding:9px 11px;border:1px solid var(--border);border-radius:10px">
+          <button class="btn" type="submit">Join group</button>
+        </form>
+      </div>
+
+      <!-- Shared cart summary -->
+      <div class="panel-card">
+        <h2 class="section-title" style="font-size:16px">Group Cart</h2>
+        <div id="gCart"></div>
+      </div>
+
+      <!-- Restaurant picker (when unlocked) or Safe Menu -->
+      <div id="menuCard" class="panel-card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 id="menuTitle" class="section-title" style="margin:0;font-size:16px">Choose dishes</h2>
+          <select id="restPick" class="hidden" style="padding:7px 10px;border:1px solid var(--border);border-radius:9px"></select>
+        </div>
+        <div id="gHidden" class="muted" style="color:var(--ok);font-weight:700;margin-bottom:10px"></div>
+        <div id="gDishes" class="dish-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const code = new URLSearchParams(location.search).get('code') || '';
+    let guestName = localStorage.getItem('twiggy_guest_' + code) || '';
+    let currentRestPick = '';
+    let toastTimer = null;
+
+    function el(tag, props = {}, children = []) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'className') node.className = v;
+        else if (k === 'text') node.textContent = v;
+        else if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (v !== undefined && v !== null) node.setAttribute(k, v);
+      }
+      for (const c of children) {
+        if (c !== null && c !== undefined) node.append(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+      return node;
+    }
+
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'content-type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({ error: 'Invalid response' }));
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function setItem(dishId, qty) {
+      if (!guestName) {
+        toast('Please enter your name & join the group first!');
+        $('jName').focus();
+        return;
+      }
+      try {
+        const g = await api(`/api/groups/${encodeURIComponent(code)}/items`, {
+          method: 'POST',
+          body: JSON.stringify({ dish_id: dishId, qty, added_by: guestName }),
+        });
+        render(g);
+        toast(qty === 0 ? 'Item removed' : 'Added to group cart!');
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    function render(g) {
+      $('groupView').classList.remove('hidden');
+      $('errBox').classList.add('hidden');
+      $('groupBadge').textContent = `📍 ${g.city} · ${g.members.length} member${g.members.length > 1 ? 's' : ''}`;
+      $('gTitle').textContent = g.name;
+      $('gMeta').textContent = `${g.restaurant_name || 'No restaurant locked yet'} · Deliver to ${g.address} · Code: ${g.code}`;
+      $('gStatus').textContent = g.status === 'PLACED' ? `PLACED #${g.order_id}` : 'OPEN';
+      $('gStatus').className = 'status-pill ' + (g.status === 'PLACED' ? 'DELIVERED' : 'PLACED');
+
+      const al = g.combined_constraints.allergens.length ? ` · blocked: ${g.combined_constraints.allergens.join(', ')}` : ' · no allergen blocks';
+      $('gShield').textContent = `🛡 Combined group rule: ${g.combined_constraints.diet}${al}`;
+
+      const mem = $('gMembers');
+      mem.textContent = '';
+      for (const m of g.members) {
+        const mAl = m.allergens?.length ? ` (no ${m.allergens.join(', ')})` : '';
+        mem.append(el('span', { className: 'chip active', text: `${m.name}: ${m.diet}${mAl}` }));
+      }
+
+      const conf = $('gConflicts');
+      if (g.conflicts?.length) {
+        conf.textContent = `⚠ Conflicts detected after a new member joined: ${g.conflicts.map(x => `${x.name} (${x.reasons.join(', ')})`).join('; ')}. Remove them before the host can place the order.`;
+        conf.classList.remove('hidden');
+      } else {
+        conf.classList.add('hidden');
+      }
+
+      if (guestName) {
+        $('jName').value = guestName;
+      }
+
+      const cart = $('gCart');
+      cart.textContent = '';
+      if (!g.items.length) {
+        cart.append(el('div', { className: 'muted', text: 'Group cart is empty. Add dishes below!' }));
+      } else {
+        for (const i of g.items) {
+          const row = el('div', { className: 'cart-row' }, [
+            el('div', { style: 'flex:1' }, [
+              el('div', { style: 'font-weight:700', text: `${i.qty} × ${i.name}` }),
+              el('div', { className: 'muted', text: `Added by ${i.added_by} · ₹${i.price} each` }),
+            ]),
+            el('strong', { text: `₹${i.price * i.qty}` }),
+          ]);
+          if (g.status === 'OPEN' && i.added_by === guestName) {
+            row.append(el('button', { className: 'btn secondary sm', text: 'Remove', type: 'button', onClick: () => setItem(i.dish_id, 0) }));
+          }
+          cart.append(row);
+        }
+        cart.append(el('div', { className: 'cart-total' }, [
+          el('span', { text: `Total · ETA ~${g.eta_min} min` }),
+          el('span', { text: `₹${g.total}` }),
+        ]));
+      }
+
+      const dishesBox = $('gDishes');
+      dishesBox.textContent = '';
+      if (g.status !== 'OPEN') {
+        $('menuCard').classList.add('hidden');
+        $('joinCard').classList.add('hidden');
+        return;
+      }
+      $('menuCard').classList.remove('hidden');
+      $('joinCard').classList.remove('hidden');
+
+      if (g.restaurant_id) {
+        $('restPick').classList.add('hidden');
+        $('menuTitle').textContent = `Safe menu · ${g.restaurant_name}`;
+        $('gHidden').textContent = `🛡 ${g.safe_dishes.length} safe dishes shown · ${g.hidden_count} hidden for group safety`;
+        for (const d of g.safe_dishes) {
+          dishesBox.append(el('div', { className: 'dish-card' }, [
+            el('div', { style: 'flex:1' }, [
+              el('div', { className: 'row', style: 'gap:7px' }, [
+                el('span', { className: 'veg-dot ' + d.veg_type }),
+                el('strong', { text: d.name }),
+              ]),
+              el('div', { className: 'muted', text: `₹${d.price} · ${d.eta_min} min · ★ ${d.rating}` + (d.allergens?.length ? ` · ${d.allergens.join(', ')}` : '') }),
+            ]),
+            el('button', { className: 'btn sm', text: '+ ADD', type: 'button', onClick: () => setItem(d.dish_id, 1) }),
+          ]));
+        }
+      } else {
+        $('menuTitle').textContent = 'Pick the first restaurant for the group';
+        $('gHidden').textContent = 'Choose an open restaurant in ' + g.city + ' to lock the group cart (one restaurant per order).';
+        const sel = $('restPick');
+        sel.classList.remove('hidden');
+        sel.textContent = '';
+        for (const r of g.available_restaurants || []) {
+          sel.append(el('option', { value: r.restaurant_id, text: `${r.name} (${r.cuisine} · ★ ${r.rating})` }));
+        }
+        if (currentRestPick && [...sel.options].some(o => o.value === currentRestPick)) sel.value = currentRestPick;
+        else currentRestPick = sel.value;
+
+        dishesBox.append(el('div', { className: 'muted', text: 'Tap a button to lock the restaurant by adding a safe dish from the host view, or select a restaurant above.' }));
+        if (currentRestPick) {
+          loadPreviewDishes(currentRestPick, g.combined_constraints);
+        }
+      }
+    }
+
+    async function loadPreviewDishes(rid, cc) {
+      const box = $('gDishes');
+      try {
+        const res = await api(`/api/groups/${encodeURIComponent(code)}/restaurant/${encodeURIComponent(rid)}`);
+        box.textContent = '';
+        for (const d of res.dishes) {
+          box.append(el('div', { className: 'dish-card' }, [
+            el('div', { style: 'flex:1' }, [
+              el('div', { className: 'row', style: 'gap:7px' }, [
+                el('span', { className: 'veg-dot ' + d.veg_type }),
+                el('strong', { text: d.name }),
+              ]),
+              el('div', { className: 'muted', text: `₹${d.price} · ${d.eta_min} min · ★ ${d.rating}` + (d.allergens?.length ? ` · ${d.allergens.join(', ')}` : '') }),
+            ]),
+            el('button', { className: 'btn sm', text: '+ ADD', type: 'button', onClick: () => setItem(d.dish_id, 1) }),
+          ]));
+        }
+        $('gHidden').textContent = `🛡 ${res.dishes.length} safe dishes shown · ${res.hidden_count} hidden for group safety (${cc.diet})`;
+      } catch (e) {
+        box.textContent = e.message;
+      }
+    }
+
+    async function load() {
+      if (!code) {
+        $('errBox').textContent = 'Missing group code in URL (?code=grp_...).';
+        $('errBox').classList.remove('hidden');
+        return;
+      }
+      try {
+        const g = await api(`/api/groups/${encodeURIComponent(code)}`);
+        render(g);
+      } catch (e) {
+        $('errBox').textContent = e.message;
+        $('errBox').classList.remove('hidden');
+      }
+    }
+
+    $('restPick').addEventListener('change', e => {
+      currentRestPick = e.target.value;
+      load();
+    });
+
+    $('joinForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const res = await api(`/api/groups/${encodeURIComponent(code)}/join`, {
+          method: 'POST',
+          body: JSON.stringify({
+            name: $('jName').value,
+            diet: $('jDiet').value,
+            allergens: $('jAllergens').value.split(',').map(s => s.trim()).filter(Boolean),
+          }),
+        });
+        guestName = res.member.name;
+        localStorage.setItem('twiggy_guest_' + code, guestName);
+        render(res.group);
+        toast(`Joined as ${guestName}!`);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+
+    load();
+    setInterval(load, 4000);
+  </script>
+</body>
+</html>

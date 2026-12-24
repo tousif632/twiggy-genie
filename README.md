@@ -93,8 +93,6 @@ curl -X POST https://twiggy-genie-93rp.onrender.com/api/eval/token \
 - **G3 Live order tracking**: SSE `/api/orders/:id/stream` pushes status updates into the tracking banner and chat.
 - **Voice input / output**: Browser Web Speech API (`SpeechRecognition` with `en-IN` for English/Hinglish + `speechSynthesis` auto-read toggle & per-message **Listen** button).
 - **Time-of-day & live weather suggestions**: `/api/context` and Genie's `get_context` tool combine IST meal slot with live **Open-Meteo** weather (cached 10 min, graceful fallback).
+- **Group ordering**: Shareable guest link (`/group.html?code=grp_...`) with **no guest login needed**. Automatically enforces the **strictest diet** and **union of all members' allergens**, flags conflicts if a new member joins with an allergy, and requires **host-only confirmation** (`confirmation_id` + `> ₹2,000` gate).
 - **Hinglish support**: Works across Genie chat and voice input.
 - **Multi-provider auto-failover**: Rotates automatically across `LLM_*`, `FALLBACK_LLM_*`, `FALLBACK2_LLM_*`, and comma-separated models on `429`/`5xx`.
-
-## Not done yet (optional bonuses)
-- Group ordering bonus.

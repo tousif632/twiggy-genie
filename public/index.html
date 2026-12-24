@@ -74,6 +74,7 @@
         <span id="dbBadge" class="db-badge hidden"></span>
         <nav class="nav-links">
           <button id="navBrowse" class="nav-btn active" type="button">Browse</button>
+          <button id="navGroup" class="nav-btn" type="button">Group</button>
           <button id="navOrders" class="nav-btn" type="button">Orders</button>
           <button id="navSettings" class="nav-btn" type="button">Settings</button>
           <button id="logoutBtn" class="btn ghost sm" type="button">Log out</button>
@@ -119,6 +120,19 @@
           <button id="backBrowseBtn" class="btn secondary sm" type="button" style="margin-bottom:10px">← Back to restaurants</button>
           <div id="menuHeader" class="menu-header"></div>
           <div id="dishList" class="dish-list"></div>
+        </section>
+
+        <!-- Group Orders View -->
+        <section id="viewGroup" class="hidden">
+          <div class="panel-card">
+            <h2 class="section-title">Group Ordering</h2>
+            <p class="muted" style="margin-top:-4px">Share a link with friends. Everyone enters their diet &amp; allergens — Twiggy automatically enforces the <strong>strictest diet</strong> and <strong>every member's allergens combined</strong>. Only you (the host) can confirm &amp; place the order.</p>
+            <form id="createGroupForm" class="row" style="margin-top:8px">
+              <input id="groupNameInput" placeholder="e.g. Friday Office Lunch" style="flex:1;min-width:200px;padding:9px 11px;border:1px solid var(--border);border-radius:10px">
+              <button class="btn" type="submit">+ Start Group Order</button>
+            </form>
+          </div>
+          <div id="groupsList"></div>
         </section>
 
         <!-- Orders View -->

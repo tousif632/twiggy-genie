@@ -3,6 +3,7 @@ import express from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import * as c from './core.js';
+import * as grp from './group.js';
 import { TOOLS, run } from './tools.js';
 import { chat, resetChat, getProviders } from './genie.js';
 import { getUserContext } from './context.js';
@@ -302,6 +303,48 @@ app.get('/api/orders/:id/stream', requireAuth, (req, res) => {
 
 app.get('/api/usual', requireAuth, safe(req => ({ items: c.usualOrders(req.user) })));
 app.get('/api/context', requireAuth, safe(req => getUserContext(req.user)));
+
+// Group Ordering (bonus): shareable link, guests join with diet/allergens, combined union enforced, host confirms.
+app.post('/api/groups', requireAuth, safe(req => {
+  const group = grp.createGroup(req.user, req.body || {});
+  const proto = req.headers['x-forwarded-proto'] || req.protocol;
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  return { group, share_url: `${proto}://${host}/group.html?code=${group.code}` };
+}));
+app.get('/api/groups', requireAuth, safe(req => ({ groups: grp.listHostGroups(req.user) })));
+app.get('/api/groups/:code', safe(req => grp.serializeGroup(grp.getGroup(req.params.code))));
+app.get('/api/groups/:code/restaurant/:rid', safe(req => {
+  const g = grp.getGroup(req.params.code);
+  const r = c.R.get(req.params.rid);
+  if (!r || r.city !== g.city) c.fail('NOT_FOUND_IN_YOUR_CITY', `Restaurant "${req.params.rid}" not found in ${g.city}`);
+  const cc = grp.combinedConstraints(g);
+  const tempUser = { diet: cc.diet, allergens: cc.allergens, city: g.city, lat: g.lat, lng: g.lng, limits: { allergens: [] } };
+  const all = [...c.D.values()].filter(d => d.restaurant_id === r.id);
+  const dishes = all
+    .filter(d => c.allowed(tempUser, d))
+    .map(d => ({
+      dish_id: d.id,
+      name: d.name,
+      price: d.price,
+      veg_type: d.veg_type,
+      jain_friendly: Boolean(d.jain_friendly),
+      spice: d.spice_level,
+      allergens: d.allergens,
+      rating: d.rating,
+      eta_min: c.eta(tempUser, r, d.prep_minutes),
+    }));
+  return { restaurant_id: r.id, name: r.name, cuisine: r.cuisine, open: c.isOpen(r), hidden_count: all.length - dishes.length, dishes };
+}));
+app.post('/api/groups/:code/join', safe(req => grp.joinGroup(req.params.code, req.body || {})));
+app.post('/api/groups/:code/items', safe(req => grp.addGroupItem(req.params.code, req.body || {})));
+app.post('/api/groups/:code/preview', requireAuth, safe(req => grp.previewGroup(req.params.code, req.user, req.body || {})));
+app.post('/api/groups/:code/place', requireAuth, safe(async req => {
+  const result = grp.placeGroup(req.params.code, req.user, req.body || {});
+  const raw = c.getRawOrder(result.order.order_id);
+  if (isDbConfigured() && raw) await persistPlacedOrder(req.user, null, raw);
+  return result;
+}));
+
 app.post('/api/chat/reset', requireAuth, safe(req => {
   resetChat(req.user);
   return { ok: true };

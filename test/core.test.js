@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as c from '../src/core.js';
 import { chat, getProviders, modelTools, resetProviderCooldowns } from '../src/genie.js';
 import { getTimeOfDayIST } from '../src/context.js';
+import * as grp from '../src/group.js';
 
 const mk = (o = {}) => c.createUser({ diet: 'veg', city: 'Bengaluru', ...o });
 
@@ -597,4 +598,49 @@ test('getTimeOfDayIST classifies meal slots and chat includes get_usual_orders &
   assert.ok(names.includes('get_usual_orders'));
   assert.ok(names.includes('get_context'));
   assert.equal(names.includes('place_order'), false);
+});
+
+test('group ordering enforces combined allergen union, strictest diet, conflict check, and host-only confirmation', () => {
+  const host = mk({ diet: 'nonveg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
+  const other = mk({ diet: 'nonveg', allergens: [], city: 'Bengaluru', budget: 500 });
+  const g = grp.createGroup(host, { name: 'Team Lunch' });
+
+  // Find a restaurant with both a safe jain dairy-free dish and a dairy dish.
+  const rest = [...c.R.values()].find(r => r.city === 'Bengaluru' && r.is_open &&
+    [...c.D.values()].some(d => d.restaurant_id === r.id && d.veg_type === 'veg' && d.jain_friendly && !d.allergens.includes('dairy') && !d.allergens.includes('peanut')) &&
+    [...c.D.values()].some(d => d.restaurant_id === r.id && d.allergens.includes('dairy'))
+  );
+  assert.ok(rest);
+  const safeDish = [...c.D.values()].find(d => d.restaurant_id === rest.id && d.veg_type === 'veg' && d.jain_friendly && !d.allergens.includes('dairy') && !d.allergens.includes('peanut'));
+  const dairyDish = [...c.D.values()].find(d => d.restaurant_id === rest.id && d.allergens.includes('dairy'));
+
+  // Host adds dairy dish first (allowed before dairy-allergic guest joins).
+  grp.addGroupItem(g.code, { dish_id: dairyDish.id, qty: 1, added_by: 'Host' });
+
+  // Guest joins with Jain diet + dairy allergy -> flags existing dairy item as conflict!
+  const joined = grp.joinGroup(g.code, { name: 'Asha', diet: 'jain', allergens: ['dairy'] });
+  assert.equal(joined.group.combined_constraints.diet, 'jain');
+  assert.deepEqual(joined.group.combined_constraints.allergens, ['dairy', 'peanut']);
+  assert.ok(joined.group.conflicts.length === 1);
+
+  // Preview blocked while conflict exists.
+  assert.throws(() => grp.previewGroup(g.code, host), /GROUP_CONFLICT/);
+  // Adding another dairy dish is blocked immediately.
+  assert.throws(() => grp.addGroupItem(g.code, { dish_id: dairyDish.id, qty: 2, added_by: 'Asha' }), /GROUP_ALLERGEN_BLOCKED/);
+
+  // Remove conflict and add safe dish.
+  grp.addGroupItem(g.code, { dish_id: dairyDish.id, qty: 0, added_by: 'Host' });
+  grp.addGroupItem(g.code, { dish_id: safeDish.id, qty: 1, added_by: 'Asha' });
+
+  // Non-host cannot preview or place.
+  assert.throws(() => grp.previewGroup(g.code, other), /HOST_ONLY/);
+
+  // Host previews and places cleanly; order appears in host order history.
+  const prev = grp.previewGroup(g.code, host);
+  assert.ok(prev.confirmation_id);
+  const placed = grp.placeGroup(g.code, host, { confirmation_id: prev.confirmation_id });
+  assert.equal(placed.group.status, 'PLACED');
+  assert.equal(placed.order.status, 'PLACED');
+  assert.ok(c.listOrders(host).some(o => o.order_id === placed.order.order_id));
+  assert.throws(() => grp.placeGroup(g.code, host, { confirmation_id: prev.confirmation_id }), /INVALID_OR_EXPIRED_CONFIRMATION/);
 });
