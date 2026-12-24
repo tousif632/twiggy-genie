@@ -96,7 +96,7 @@ function switchSidebar(tab) {
 
 function renderProfile(p) {
   state.profile = p;
-  $('cityPill').textContent = `📍 ${p.city}`;
+  if ($('citySelect')) $('citySelect').value = p.city;
   const al = p.allergens?.length ? ` · no ${p.allergens.join(', ')}` : '';
   $('shieldBadge').textContent = `🛡 ${p.diet}${al}`;
   $('pDiet').value = p.diet;
@@ -923,6 +923,34 @@ $('refreshOrdersBtn').addEventListener('click', refreshOrders);
 $('sideChatTab').addEventListener('click', () => switchSidebar('chat'));
 $('sideCartTab').addEventListener('click', () => switchSidebar('cart'));
 $('miniCartBar').addEventListener('click', () => switchSidebar('cart'));
+
+$('citySelect').addEventListener('change', async e => {
+  const newCity = e.target.value;
+  if (!state.profile || newCity === state.profile.city) return;
+  const hadCart = (state.cart.items || []).length > 0;
+  try {
+    const p = await api('/api/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ city: newCity }),
+    });
+    renderProfile(p);
+    state.activeCuisine = '';
+    state.currentRestaurantId = null;
+    state.manualConfirmationId = null;
+    state.manualHighValueAckNeeded = false;
+    state.chatPending = false;
+    renderPreviewCard(null);
+    state.cart = await api('/api/cart');
+    updateCartIndicators();
+    renderCartPane();
+    switchView('browse');
+    await Promise.all([refreshRestaurants(), refreshUsual()]);
+    showToast(hadCart ? `Switched to ${newCity} (cart cleared)` : `Switched to ${newCity}`);
+  } catch (err) {
+    e.target.value = state.profile.city;
+    showToast(err.message);
+  }
+});
 
 let searchTimer = null;
 $('searchInput').addEventListener('input', () => {

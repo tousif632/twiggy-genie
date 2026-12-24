@@ -59,7 +59,13 @@
           <div class="brand-logo" style="width:30px;height:30px;font-size:16px">T</div>
           <div style="font-size:17px">Twiggy <span class="brand-accent">Genie</span></div>
         </div>
-        <span id="cityPill" class="city-pill">📍 Bengaluru</span>
+        <label class="city-pill" title="Change delivery city">
+          <span>📍</span>
+          <select id="citySelect" class="city-select" aria-label="Delivery city">
+            <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+            <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+          </select>
+        </label>
         <div class="search-box">
           <span>🔍</span>
           <input id="searchInput" placeholder="Search dishes, restaurants or cuisines...">
