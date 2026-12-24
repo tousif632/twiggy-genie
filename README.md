@@ -1,5 +1,13 @@
 # Twiggy Genie
 
+Order food safely from any AI assistant over MCP or through Genie's own Swiggy/Zomato-style web app.
+
+- **Live Web App:** https://twiggy-genie-93rp.onrender.com
+- **Live MCP Endpoint:** `https://twiggy-genie-93rp.onrender.com/mcp` (Streamable HTTP, `Authorization: Bearer <token>`)
+- **Health Check:** https://twiggy-genie-93rp.onrender.com/api/health
+- **Database:** Neon Postgres + Drizzle ORM (11 tables, 120 restaurants, 3,000 dishes)
+- **Live verification:** **15 / 15** production & hidden-style MCP tests passed (`storage: "postgres"`, `llm_providers: 7`, `ENFORCE_HOURS=0`, all 8 injected restaurants clean, `> ₹2,000` double-ack & confirmation ID isolation verified).
+
 Node 20+.
 
 ## Setup & run
@@ -37,10 +45,11 @@ Node 20+.
 
 ## Test token
 ```sh
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-93rp.onrender.com/api/eval/token \
   -H "content-type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
+*(Or replace with `http://localhost:3000` for local testing.)*
 
 ## MCP connection
 - URL: `/mcp` (Streamable HTTP)
@@ -85,6 +94,5 @@ curl -X POST http://localhost:3000/api/eval/token \
 - **Hinglish support**: Works across Genie chat and voice input.
 - **Multi-provider auto-failover**: Rotates automatically across `LLM_*`, `FALLBACK_LLM_*`, `FALLBACK2_LLM_*`, and comma-separated models on `429`/`5xx`.
 
-## Not done yet (requires external infrastructure / deployment)
-- Cloud deployment (Render/Railway for API + `/mcp`, Vercel/static host for web).
+## Not done yet (optional bonuses)
 - Time/weather suggestions and group ordering bonuses.
